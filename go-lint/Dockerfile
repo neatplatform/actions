@@ -1,4 +1,4 @@
-FROM golang:1.27.1
+FROM golang:1.27.4
 
 LABEL org.opencontainers.image.source="https://github.com/neatplatform/actions"
 LABEL org.opencontainers.image.authors="Milad Irannejad <email_address>"

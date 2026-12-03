@@ -23,7 +23,7 @@ jobs:
       terraform-changed:  ${{ steps.terraform.outputs.changed }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Check go-lint
         id: go-lint
         uses: ./check-paths
@@ -67,7 +67,7 @@ jobs:
     if: needs.check-paths.outputs.go-lint-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./go-lint
         with:
           path: ./go-lint/test
@@ -78,7 +78,7 @@ jobs:
     if: needs.check-paths.outputs.go-test-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: test
         uses: ./go-test
         with:
@@ -95,7 +95,7 @@ jobs:
     if: needs.check-paths.outputs.k8s-lint-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./k8s-lint
         with:
           path: ./k8s-lint/test
@@ -108,7 +108,7 @@ jobs:
     if: needs.check-paths.outputs.ruby-lint-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./ruby-lint
         with:
           path: ./ruby-lint/test
@@ -119,7 +119,7 @@ jobs:
     if: needs.check-paths.outputs.shellcheck-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./shellcheck
         with:
           path: ./shellcheck/test
@@ -130,7 +130,7 @@ jobs:
     if: needs.check-paths.outputs.terraform-changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./terraform
         with:
           path: ./terraform/test
