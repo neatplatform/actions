@@ -6,7 +6,7 @@ description: >
 inputs:
   path:
     description: >
-      Path to a shell script file or a directory.
+      Path to a shell script file, or a directory to search recursively for *.sh files.
       Defaults to the repository root.
     required: false
     default: .
