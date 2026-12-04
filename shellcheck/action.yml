@@ -10,11 +10,15 @@ inputs:
       Defaults to the repository root.
     required: false
     default: .
+  options:
+    description: >
+      Extra options and arguments passed to the shellcheck command (e.g. `-x --severity=warning`).
+      Defaults to none.
+    required: false
+    default: ''
 runs:
   using: docker
   image: Dockerfile
-  args:
-    - ${{ inputs.path }}
 branding:
   icon: terminal
   color: black
