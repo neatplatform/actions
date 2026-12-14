@@ -29,37 +29,37 @@ jobs:
         uses: ./check-paths
         with:
           paths: |
-            go-lint/**
+            ./go-lint/**
       - name: Check go-test
         id: go-test
         uses: ./check-paths
         with:
           paths: |
-            go-test/**
+            ./go-test/**
       - name: Check k8s-lint
         id: k8s-lint
         uses: ./check-paths
         with:
           paths: |
-            k8s-lint/**
+            ./k8s-lint/**
       - name: Check ruby-lint
         id: ruby-lint
         uses: ./check-paths
         with:
           paths: |
-            ruby-lint/**
+            ./ruby-lint/**
       - name: Check shellcheck
         id: shellcheck
         uses: ./check-paths
         with:
           paths: |
-            shellcheck/**
+            ./shellcheck/**
       - name: Check terraform
         id: terraform
         uses: ./check-paths
         with:
           paths: |
-            terraform/**
+            ./terraform/**
 
   # Test the go-lint action
   go-lint:
