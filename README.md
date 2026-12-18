@@ -54,6 +54,46 @@ jobs:
       codecov_token: ${{ secrets.CODECOV_TOKEN }}
 ```
 
+### Compose
+
+The workflow validates the Compose file and starts the stack.
+
+**Check the `compose.yaml` stack in the repository root**
+
+```yaml
+name: Compose
+on: [push]
+
+jobs:
+  call:
+    name: Call
+    uses: neatplatform/actions/.github/workflows/reusable-compose.yml@main
+    permissions:
+      contents: read
+```
+
+**Check a stack in a subdirectory with a custom file name and durations, and run tests against it**
+
+```yaml
+name: Compose
+on: [push]
+
+jobs:
+  call:
+    name: Call
+    uses: neatplatform/actions/.github/workflows/reusable-compose.yml@main
+    permissions:
+      contents: read
+    with:
+      path: ./deploy
+      compose_file: compose.dev.yaml
+      startup_duration: 5m
+      uptime_duration: 30s
+      test_command: |
+        curl --fail --silent http://localhost:8080/health
+        docker compose exec -T service ./run-integration-tests.sh
+```
+
 ## CI Checks
 
 CI checks run on `pull_request` and `merge_queue` events, but only when the target branch is `main`.

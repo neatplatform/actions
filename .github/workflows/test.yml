@@ -15,12 +15,13 @@ jobs:
   check-paths:
     runs-on: ubuntu-latest
     outputs:
-      go-lint-changed:    ${{ steps.go-lint.outputs.changed }}
-      go-test-changed:    ${{ steps.go-test.outputs.changed }}
-      k8s-lint-changed:   ${{ steps.k8s-lint.outputs.changed }}
-      ruby-lint-changed:  ${{ steps.ruby-lint.outputs.changed }}
-      shellcheck-changed: ${{ steps.shellcheck.outputs.changed }}
-      terraform-changed:  ${{ steps.terraform.outputs.changed }}
+      go-lint-changed:          ${{ steps.go-lint.outputs.changed }}
+      go-test-changed:          ${{ steps.go-test.outputs.changed }}
+      k8s-lint-changed:         ${{ steps.k8s-lint.outputs.changed }}
+      ruby-lint-changed:        ${{ steps.ruby-lint.outputs.changed }}
+      shellcheck-changed:       ${{ steps.shellcheck.outputs.changed }}
+      terraform-changed:        ${{ steps.terraform.outputs.changed }}
+      reusable-compose-changed: ${{ steps.reusable-compose.outputs.changed }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -60,6 +61,13 @@ jobs:
         with:
           paths: |
             ./terraform/**
+      - name: Check reusable-compose
+        id: reusable-compose
+        uses: ./check-paths
+        with:
+          paths: |
+            ./.github/workflows/reusable-compose.yml
+            ./test/compose/**
 
   # Test the go-lint action
   go-lint:
@@ -135,3 +143,14 @@ jobs:
         with:
           path: ./terraform/test
           args: validate
+
+  # Test the reusable-compose workflow
+  reusable-compose:
+    needs: check-paths
+    if: needs.check-paths.outputs.reusable-compose-changed == 'true'
+    uses: ./.github/workflows/reusable-compose.yml
+    with:
+      path: ./test/compose
+      startup_duration: 1m
+      uptime_duration: 10s
+      test_command: docker compose exec -T app cat /data/ready

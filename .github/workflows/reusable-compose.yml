@@ -1,0 +1,256 @@
+## Reusable GitHub workflow for checking Docker Compose stacks
+## Reference: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
+##
+
+name: Reusable Compose Workflow
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: >
+          Path to the directory containing the Compose file.
+          Defaults to the repository root.
+        type: string
+        required: false
+        default: .
+      compose_file:
+        description: >
+          Name of the Compose file, relative to path.
+          Defaults to compose.yaml.
+        type: string
+        required: false
+        default: compose.yaml
+      startup_duration:
+        description: >
+          Maximum duration to wait for all containers to become ready after the stack is started (e.g. 90s, 2m, 1m30s).
+          A container is ready when it is running (and healthy, if it has a health check) or has exited with code 0.
+          Defaults to 2m.
+        type: string
+        required: false
+        default: 2m
+      uptime_duration:
+        description: >
+          Duration that all containers must stay up and running once ready (e.g. 30s, 1m).
+          The check fails if any container stops, restarts, or becomes unhealthy during this period.
+          Defaults to 1m.
+        type: string
+        required: false
+        default: 1m
+      test_command:
+        description: >
+          An optional shell command to run once the stack is ready and has stayed up for the uptime_duration duration.
+          It runs with bash in the path directory.
+        type: string
+        required: false
+        default: ''
+      timeout_minutes:
+        description: >
+          Maximum number of minutes the whole check may run before it is cancelled.
+          Defaults to 30.
+        type: number
+        required: false
+        default: 30
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.path }}
+    env:
+      COMPOSE_FILE: ${{ inputs.compose_file }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Parse Durations
+        id: durations
+        env:
+          STARTUP_DURATION: ${{ inputs.startup_duration }}
+          UPTIME_DURATION: ${{ inputs.uptime_duration }}
+        run: |
+          set -euo pipefail
+
+          # Converts a duration to seconds and writes it as a step output.
+          output_seconds() {
+            local name=$1 value=$2 seconds
+            if [[ "$value" =~ ^[0-9]+$ ]]; then
+              seconds=$(( 10#$value ))
+            elif [[ -n "$value" && "$value" =~ ^(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?$ ]]; then
+              seconds=$(( 10#${BASH_REMATCH[2]:-0} * 3600 + 10#${BASH_REMATCH[4]:-0} * 60 + 10#${BASH_REMATCH[6]:-0} ))
+            else
+              echo "::error::Invalid duration for $name: '$value'"
+              exit 1
+            fi
+            echo "$name=$seconds" >> "$GITHUB_OUTPUT"
+          }
+
+          output_seconds startup_duration "$STARTUP_DURATION"
+          output_seconds uptime_duration "$UPTIME_DURATION"
+      - name: Validate Compose File
+        run: |
+          set -euo pipefail
+
+          if [[ ! -f "$COMPOSE_FILE" ]]; then
+            echo "::error::Compose file not found: $PWD/$COMPOSE_FILE"
+            exit 1
+          fi
+
+          docker compose version
+          docker compose config --quiet
+      - name: Compose Up
+        run: |
+          set -euo pipefail
+          docker compose up --detach --quiet-pull
+      - name: Wait for Containers
+        env:
+          STARTUP_DURATION: ${{ steps.durations.outputs.startup_duration }}
+        run: |
+          set -euo pipefail
+
+          # Prints the current state of the given containers, one line per container.
+          container_states() {
+            echo "$1" | xargs docker container inspect \
+              --format '{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}'
+          }
+
+          deadline=$(( SECONDS + STARTUP_DURATION ))
+
+          while true; do
+            pending=()
+
+            # Checked here rather than in container_states, which runs in a subshell where exit would not stop the step.
+            container_ids=$(docker compose ps --all --quiet)
+            if [[ -z "$container_ids" ]]; then
+              echo "::error::No containers found for the Compose stack."
+              exit 1
+            fi
+
+            # States are captured before being read so a failed `ps` or `inspect` stops the step.
+            states=$(container_states "$container_ids")
+
+            # Inspect each container's state, collecting the ones that are not ready yet.
+            # Fail fast if any container has failed.
+            while IFS='|' read -r name status exit_code health; do
+              name=${name#/}  # Strip a leading /
+
+              case "$status" in
+                running)
+                  if [[ "$health" != "none" && "$health" != "healthy" ]]; then
+                    pending+=("$name ($health)")
+                  fi
+                  ;;
+                exited)
+                  if [[ "$exit_code" != "0" ]]; then
+                    echo "::error::Container $name exited with code $exit_code."
+                    exit 1
+                  fi
+                  ;;
+                dead)
+                  echo "::error::Container $name is dead."
+                  exit 1
+                  ;;
+                *)
+                  pending+=("$name ($status)")
+                  ;;
+              esac
+            done <<< "$states"
+
+            if [[ ${#pending[@]} -eq 0 ]]; then
+              echo "::notice::All containers are ready."
+              break
+            fi
+
+            if (( SECONDS >= deadline )); then
+              echo "::error::Timed out after ${STARTUP_DURATION}s waiting for containers: ${pending[*]}"
+              exit 1
+            fi
+
+            echo "Waiting for: ${pending[*]}"
+            sleep 2
+          done
+      - name: Verify Container Stability
+        env:
+          UPTIME_DURATION: ${{ steps.durations.outputs.uptime_duration }}
+        run: |
+          set -euo pipefail
+
+          # Prints the current state of each container in the stack, one line per container.
+          container_states() {
+            docker compose ps --all --quiet | xargs docker container inspect \
+              --format '{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.RestartCount}}|{{.State.StartedAt}}'
+          }
+
+          # States are captured before being read so a failed `ps` or `inspect` stops the step.
+          states=$(container_states)
+
+          # Record the start time of each running container as a baseline for detecting restarts.
+          # Containers that have already exited successfully are not tracked.
+          declare -A started
+          while IFS='|' read -r name status _ _ _ started_at; do
+            if [[ "$status" == "running" ]]; then
+              started[${name#/}]=$started_at
+            fi
+          done <<< "$states"
+
+          echo "Verifying containers stay up and running for ${UPTIME_DURATION}s ..."
+          deadline=$(( SECONDS + UPTIME_DURATION ))
+
+          while true; do
+            states=$(container_states)
+
+            while IFS='|' read -r name status exit_code health restarts started_at; do
+              name=${name#/}  # Strip a leading /
+
+              # Skip containers that already exited successfully.
+              [[ -v "started[$name]" ]] || continue
+
+              if [[ "$status" != "running" ]]; then
+                echo "::error::Container $name is no longer running (status: $status, exit code: $exit_code)."
+                exit 1
+              elif [[ "$started_at" != "${started[$name]}" ]]; then
+                echo "::error::Container $name restarted (restart count: $restarts)."
+                exit 1
+              elif [[ "$health" == "unhealthy" ]]; then
+                echo "::error::Container $name became unhealthy."
+                exit 1
+              fi
+            done <<< "$states"
+
+            (( SECONDS >= deadline )) && break
+            sleep $(( deadline - SECONDS < 5 ? deadline - SECONDS : 5 ))
+          done
+
+          echo "::notice::All containers stayed up and running for ${UPTIME_DURATION}s."
+      - name: Run Tests
+        if: inputs.test_command != ''
+        env:
+          TEST_COMMAND: ${{ inputs.test_command }}
+        run: |
+          bash -eo pipefail -c "$TEST_COMMAND"
+      - name: List Containers
+        if: always()
+        run: |
+          [[ -f "$COMPOSE_FILE" ]] || exit 0
+
+          echo "::group::Containers"
+          docker compose ps --all
+          echo "::endgroup::"
+      - name: Print Containers Logs
+        if: always()
+        run: |
+          [[ -f "$COMPOSE_FILE" ]] || exit 0
+
+          echo "::group::Logs"
+          docker compose logs --no-color --timestamps
+          echo "::endgroup::"
+      - name: Compose Down
+        if: always()
+        run: |
+          [[ -f "$COMPOSE_FILE" ]] || exit 0
+          docker compose down --volumes --remove-orphans
