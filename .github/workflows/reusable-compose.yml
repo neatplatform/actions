@@ -1,4 +1,4 @@
-## Reusable GitHub workflow for checking Docker Compose stacks
+## Reusable GitHub workflow for validating Compose stacks
 ## Reference: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 ##
 
@@ -31,7 +31,7 @@ on:
       uptime_duration:
         description: >
           Duration that all containers must stay up and running once ready (e.g. 30s, 1m).
-          The check fails if any container stops, restarts, or becomes unhealthy during this period.
+          The job fails if any container stops, restarts, or becomes unhealthy during this period.
           Defaults to 1m.
         type: string
         required: false
@@ -45,7 +45,7 @@ on:
         default: ''
       timeout_minutes:
         description: >
-          Maximum number of minutes the whole check may run before it is cancelled.
+          Maximum number of minutes the whole job may run before it is cancelled.
           Defaults to 30.
         type: number
         required: false
@@ -55,8 +55,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check
+  smoke-test:
+    name: Smoke Test
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout_minutes }}
     defaults:
