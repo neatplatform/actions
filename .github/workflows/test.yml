@@ -15,12 +15,14 @@ jobs:
   check-paths:
     runs-on: ubuntu-latest
     outputs:
-      go-lint-changed:    ${{ steps.go-lint.outputs.changed }}
-      go-test-changed:    ${{ steps.go-test.outputs.changed }}
-      k8s-lint-changed:   ${{ steps.k8s-lint.outputs.changed }}
-      ruby-lint-changed:  ${{ steps.ruby-lint.outputs.changed }}
-      shellcheck-changed: ${{ steps.shellcheck.outputs.changed }}
-      terraform-changed:  ${{ steps.terraform.outputs.changed }}
+      go-lint-changed:          ${{ steps.go-lint.outputs.changed }}
+      go-test-changed:          ${{ steps.go-test.outputs.changed }}
+      k8s-lint-changed:         ${{ steps.k8s-lint.outputs.changed }}
+      ruby-lint-changed:        ${{ steps.ruby-lint.outputs.changed }}
+      shellcheck-changed:       ${{ steps.shellcheck.outputs.changed }}
+      terraform-changed:        ${{ steps.terraform.outputs.changed }}
+      reusable-go-changed:      ${{ steps.reusable-go.outputs.changed }}
+      reusable-compose-changed: ${{ steps.reusable-compose.outputs.changed }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -30,12 +32,14 @@ jobs:
         with:
           paths: |
             ./go-lint/**
+            ./test/go/**
       - name: Check go-test
         id: go-test
         uses: ./check-paths
         with:
           paths: |
             ./go-test/**
+            ./test/go/**
       - name: Check k8s-lint
         id: k8s-lint
         uses: ./check-paths
@@ -60,6 +64,20 @@ jobs:
         with:
           paths: |
             ./terraform/**
+      - name: Check reusable-go
+        id: reusable-go
+        uses: ./check-paths
+        with:
+          paths: |
+            ./.github/workflows/reusable-go.yml
+            ./test/go/**
+      - name: Check reusable-compose
+        id: reusable-compose
+        uses: ./check-paths
+        with:
+          paths: |
+            ./.github/workflows/reusable-compose.yml
+            ./test/compose/**
 
   # Test the go-lint action
   go-lint:
@@ -70,7 +88,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./go-lint
         with:
-          path: ./go-lint/test
+          path: ./test/go
 
   # Test the go-test action
   go-test:
@@ -82,12 +100,12 @@ jobs:
       - id: test
         uses: ./go-test
         with:
-          path: ./go-test/test
+          path: ./test/go
       - name: Upload Test Report
         uses: actions/upload-artifact@v7
         with:
           name: Coverage Report
-          path: ./go-test/test/${{ steps.test.outputs.coverage_report_file }}
+          path: ./test/go/${{ steps.test.outputs.coverage_report_file }}
 
   # Test the go-build action
   k8s-lint:
@@ -135,3 +153,23 @@ jobs:
         with:
           path: ./terraform/test
           args: validate
+
+  # Test the reusable-go workflow
+  reusable-go:
+    needs: check-paths
+    if: needs.check-paths.outputs.reusable-go-changed == 'true'
+    uses: ./.github/workflows/reusable-go.yml
+    with:
+      path: ./test/go
+      build_command: go build ./...
+
+  # Test the reusable-compose workflow
+  reusable-compose:
+    needs: check-paths
+    if: needs.check-paths.outputs.reusable-compose-changed == 'true'
+    uses: ./.github/workflows/reusable-compose.yml
+    with:
+      path: ./test/compose
+      startup_duration: 1m
+      uptime_duration: 10s
+      test_command: docker compose exec -T app cat /data/ready
