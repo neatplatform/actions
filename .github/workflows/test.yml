@@ -21,6 +21,7 @@ jobs:
       ruby-lint-changed:        ${{ steps.ruby-lint.outputs.changed }}
       shellcheck-changed:       ${{ steps.shellcheck.outputs.changed }}
       terraform-changed:        ${{ steps.terraform.outputs.changed }}
+      reusable-go-changed:      ${{ steps.reusable-go.outputs.changed }}
       reusable-compose-changed: ${{ steps.reusable-compose.outputs.changed }}
     steps:
       - name: Checkout Repository
@@ -61,6 +62,13 @@ jobs:
         with:
           paths: |
             ./terraform/**
+      - name: Check reusable-go
+        id: reusable-go
+        uses: ./check-paths
+        with:
+          paths: |
+            ./.github/workflows/reusable-go.yml
+            ./test/go/**
       - name: Check reusable-compose
         id: reusable-compose
         uses: ./check-paths
@@ -143,6 +151,15 @@ jobs:
         with:
           path: ./terraform/test
           args: validate
+
+  # Test the reusable-go workflow
+  reusable-go:
+    needs: check-paths
+    if: needs.check-paths.outputs.reusable-go-changed == 'true'
+    uses: ./.github/workflows/reusable-go.yml
+    with:
+      path: ./test/go
+      build_command: go build ./...
 
   # Test the reusable-compose workflow
   reusable-compose:
