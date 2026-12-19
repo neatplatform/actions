@@ -172,5 +172,8 @@ jobs:
       path: ./test/compose
       startup_duration: 1m
       uptime_duration: 10s
-      pre_hook: echo 'ENVIRONMENT=ci' > .env
-      post_hook: docker compose exec -T app cat /data/ready
+      env: |
+        ENVIRONMENT=ci
+        LOG_LEVEL=debug
+      post_hook: |
+        docker compose exec -T app cat /data/ready
