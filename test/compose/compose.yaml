@@ -6,14 +6,14 @@ volumes:
 services:
   # A one-shot container that exits successfully.
   init:
-    image: alpine:3.24.4
+    image: alpine:3.25.1
     command: ["sh", "-c", "echo initialized > /data/ready"]
     volumes:
       - data:/data
 
   # A long-running container with a health check.
   app:
-    image: alpine:3.24.4
+    image: alpine:3.25.1
     command: ["sleep", "infinity"]
     volumes:
       - data:/data
