@@ -36,6 +36,21 @@ on:
         type: string
         required: false
         default: 1m
+      timeout_minutes:
+        description: >
+          Maximum number of minutes the whole job may run before it is cancelled.
+          Defaults to 30.
+        type: number
+        required: false
+        default: 30
+      env:
+        description: >
+          Optional environment variables to set for the whole job, one NAME=value per line.
+          They are available to the hooks and to Compose for variable interpolation in the Compose file.
+          Blank lines and lines starting with # are ignored.
+        type: string
+        required: false
+        default: ''
       pre_hook:
         description: >
           Optional Bash commands to run before the Compose file is validated and the containers are started.
@@ -52,13 +67,6 @@ on:
         type: string
         required: false
         default: ''
-      timeout_minutes:
-        description: >
-          Maximum number of minutes the whole job may run before it is cancelled.
-          Defaults to 30.
-        type: number
-        required: false
-        default: 30
 
 permissions:
   contents: read
@@ -101,6 +109,32 @@ jobs:
 
           output_seconds startup_duration "$STARTUP_DURATION"
           output_seconds uptime_duration "$UPTIME_DURATION"
+      - name: Set Environment Variables
+        if: inputs.env != ''
+        env:
+          ENV_VARS: ${{ inputs.env }}
+        run: |
+          set -euo pipefail
+
+          while IFS= read -r line || [[ -n "$line" ]]; do
+            # Skip blank lines and comments.
+            [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+
+            if [[ ! "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+              echo "::error::Invalid environment variable '$line' (expected NAME=value)."
+              exit 1
+            fi
+
+            name=${BASH_REMATCH[1]}
+            if [[ "$name" == "COMPOSE_FILE" ]]; then
+              echo "::error::COMPOSE_FILE cannot be set via env; use the compose_file input instead."
+              exit 1
+            fi
+
+            # Each entry is a single line, so it cannot inject other variables into GITHUB_ENV.
+            echo "$line" >> "$GITHUB_ENV"
+            echo "Set $name"
+          done <<< "$ENV_VARS"
       - name: Run Pre Hook
         if: inputs.pre_hook != ''
         env:

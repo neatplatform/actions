@@ -72,7 +72,7 @@ jobs:
       contents: read
 ```
 
-**Check a stack in a subdirectory with a custom file name and durations, prepare it with a pre-hook, and run tests against it with a post-hook**
+**Check a custom stack with environment variables and pre/post hooks**
 
 ```yaml
 name: Compose
@@ -89,6 +89,9 @@ jobs:
       compose_file: compose.dev.yaml
       startup_duration: 5m
       uptime_duration: 30s
+      env: |
+        APP_ENV=ci
+        LOG_LEVEL=debug
       pre_hook: |
         cp .env.example .env
         docker compose build
