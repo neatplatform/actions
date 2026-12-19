@@ -22,6 +22,13 @@ Changes merged to `main` take effect for every consumer immediately.
 test/                     Shared fixtures
 ```
 
+## Versioning
+
+`main` is the version consumers reference while this repo is under active development.
+Once the actions and workflows are stable, we will switch to major-version tags,
+so that breaking changes ship as a new major version instead of reaching every consumer at once.
+Until then, keep the blast radius in mind: a breaking change to an input or output breaks every consumer on merge.
+
 ## Conventions
 
 ### `action.yml`

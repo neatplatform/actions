@@ -72,7 +72,7 @@ jobs:
       contents: read
 ```
 
-**Check a stack in a subdirectory with a custom file name and durations, and run tests against it**
+**Check a stack in a subdirectory with a custom file name and durations, prepare it with a pre-hook, and run tests against it with a post-hook**
 
 ```yaml
 name: Compose
@@ -89,7 +89,10 @@ jobs:
       compose_file: compose.dev.yaml
       startup_duration: 5m
       uptime_duration: 30s
-      test_command: |
+      pre_hook: |
+        cp .env.example .env
+        docker compose build
+      post_hook: |
         curl --fail --silent http://localhost:8080/health
         docker compose exec -T service ./run-integration-tests.sh
 ```

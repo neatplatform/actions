@@ -1,4 +1,4 @@
-## Reusable GitHub workflow for validating Compose stacks
+## Reusable GitHub workflow for validating and verifying Compose stacks.
 ## Reference: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 ##
 
@@ -36,10 +36,19 @@ on:
         type: string
         required: false
         default: 1m
-      test_command:
+      pre_hook:
         description: >
-          An optional shell command to run once the stack is ready and has stayed up for the uptime_duration duration.
-          It runs with bash in the path directory.
+          Optional Bash commands to run before the Compose file is validated and the containers are started.
+          Use them to prepare the environment for the stack (e.g. generate a config file or seed data).
+          They run in the path directory and stop at the first failing command.
+        type: string
+        required: false
+        default: ''
+      post_hook:
+        description: >
+          Optional Bash commands to run once the stack is ready and has stayed up for the uptime_duration duration.
+          Use them to run tests against the running stack.
+          They run in the path directory and stop at the first failing command.
         type: string
         required: false
         default: ''
@@ -55,8 +64,8 @@ permissions:
   contents: read
 
 jobs:
-  smoke-test:
-    name: Smoke Test
+  verify:
+    name: Verify
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout_minutes }}
     defaults:
@@ -92,6 +101,12 @@ jobs:
 
           output_seconds startup_duration "$STARTUP_DURATION"
           output_seconds uptime_duration "$UPTIME_DURATION"
+      - name: Run Pre Hook
+        if: inputs.pre_hook != ''
+        env:
+          PRE_HOOK: ${{ inputs.pre_hook }}
+        run: |
+          bash -eo pipefail -c "$PRE_HOOK"
       - name: Validate Compose File
         run: |
           set -euo pipefail
@@ -227,12 +242,12 @@ jobs:
           done
 
           echo "::notice::All containers stayed up and running for ${UPTIME_DURATION}s."
-      - name: Run Tests
-        if: inputs.test_command != ''
+      - name: Run Post Hook
+        if: inputs.post_hook != ''
         env:
-          TEST_COMMAND: ${{ inputs.test_command }}
+          POST_HOOK: ${{ inputs.post_hook }}
         run: |
-          bash -eo pipefail -c "$TEST_COMMAND"
+          bash -eo pipefail -c "$POST_HOOK"
       - name: List Containers
         if: always()
         run: |
