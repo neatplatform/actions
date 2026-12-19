@@ -221,7 +221,7 @@ jobs:
             fi
 
             echo "Waiting for: ${pending[*]}"
-            sleep 2
+            sleep 5
           done
       - name: Verify Container Stability
         env:
